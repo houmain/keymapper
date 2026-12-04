@@ -265,6 +265,10 @@ namespace {
     if (injected)
       return false;
 
+    // forward unicode input unmapped
+    if (kbd.vkCode == VK_PACKET)
+      return false;
+
     // ignore remote desktop input
     if (kbd.dwExtraInfo == 0x4321DCBA)
       return false;
