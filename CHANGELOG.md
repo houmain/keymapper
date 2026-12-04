@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Version 5.8.2] - 2026-12-04
+
+### Fixed
+
+- Improved handling of `FN` and multimedia keys on macOS ([#387](https://github.com/houmain/keymapper/issues/387)).
+- Fix Linux Unicode entry with Num Lock off ([#400](https://github.com/houmain/keymapper/issues/400), [#402](https://github.com/houmain/keymapper/issues/402)).
+- Added alternative dependency names for OpenSUSE in RPM package ([#398](https://github.com/houmain/keymapper/issues/398), [#401](https://github.com/houmain/keymapper/issues/401)).
+- Forwarding Unicode input unmapped on Windows ([#405](https://github.com/houmain/keymapper/issues/405)).
+- `keymapperd` is logging to stdout instead of showing a MessageBox on error on Windows.
+- Prevent double locking mutex when exiting `keymapperd` on Windows.
+
+## [Version 5.8.1] - 2026-10-24
+
+### Fixed
+
+- Fixed Windows installer task registration by resolving `[UserSID]` to an account name ([#324](https://github.com/houmain/keymapper/issues/324)).
+
 ## [Version 5.8.0] - 2026-10-22
 
 ### Added
@@ -14,7 +31,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - Updated the GNOME Shell extension to connect signals only while it is enabled.
-- Fixed Windows installer task registration by resolving `[UserSID]` to an account name ([#324](https://github.com/houmain/keymapper/issues/324)).
 
 ## [Version 5.7.3] - 2026-10-16
 
@@ -1237,6 +1253,8 @@ The reason for the major version number increment is mainly because of the chang
 
 ## [Version 1.1.5] - 2020-05-09
 
+[version 5.8.2]: https://github.com/houmain/keymapper/compare/5.8.1...5.8.2
+[version 5.8.1]: https://github.com/houmain/keymapper/compare/5.8.0...5.8.1
 [version 5.8.0]: https://github.com/houmain/keymapper/compare/5.7.3...5.8.0
 [version 5.7.3]: https://github.com/houmain/keymapper/compare/5.7.2...5.7.3
 [version 5.7.2]: https://github.com/houmain/keymapper/compare/5.7.1...5.7.2
