@@ -29,14 +29,14 @@ jobs:
             arch: arm64
             configure_args: "-DCPACK_SYSTEM_NAME=Linux-arm64"
             packages: "TGZ DEB RPM"
-          #- os: macos-15
-          #  arch: x86_64
-          #  configure_args: "-DCMAKE_OSX_ARCHITECTURES=x86_64 -DCPACK_SYSTEM_NAME=Darwin-x86_64"
-          #  packages: "ZIP"
-          #- os: macos-15
-          #  arch: arm64
-          #  configure_args: "-DCMAKE_OSX_ARCHITECTURES=arm64 -DCPACK_SYSTEM_NAME=Darwin-arm64"
-          #  packages: "ZIP"
+          - os: macos-15
+            arch: x86_64
+            configure_args: "-DCMAKE_OSX_ARCHITECTURES=x86_64 -DCPACK_SYSTEM_NAME=Darwin-x86_64"
+            packages: "ZIP"
+          - os: macos-15
+            arch: arm64
+            configure_args: "-DCMAKE_OSX_ARCHITECTURES=arm64 -DCPACK_SYSTEM_NAME=Darwin-arm64"
+            packages: "ZIP"
           - os: macos-15
             arch: universal
             configure_args: "-DCMAKE_C_FLAGS='-mmacosx-version-min=11.0 -arch x86_64 -arch arm64' -DCMAKE_CXX_FLAGS='-mmacosx-version-min=11.0 -arch x86_64 -arch arm64' -DCPACK_SYSTEM_NAME=Darwin-universal"
