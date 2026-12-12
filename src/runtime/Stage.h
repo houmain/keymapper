@@ -5,6 +5,7 @@
 #include "common/Filter.h"
 #include <chrono>
 #include <functional>
+#include <utility>
 #include <variant>
 
 using Trigger = std::variant<const KeySequence*, KeyEvent, Key>;
@@ -63,6 +64,7 @@ public:
 
 private:
   using MatchInputResult = std::tuple<MatchResult, const KeySequence*, Trigger, int, KeyEvent>;
+  using KeyIteratorPair = std::pair<KeySequence::iterator, KeySequence::iterator>;
 
   void advance_exit_sequence(const KeyEvent& event);
   const KeySequence* find_output(const Context& context, int output_index) const;
@@ -88,9 +90,10 @@ private:
   bool is_context_active(int context_index) const;
   void on_context_active_event(const KeyEvent& event, int context_index);
   void add_history_event(const KeyEvent& event);
-  void remove_history_events(Key key);
+  void trim_history_to_press_limit();
+  void erase_from_history(KeySequence::iterator it);
   KeyEvent update_history_timing();
-  void clean_up_history();
+  void discard_unmatchable_history_prefix();
 
   std::vector<Context> m_contexts;
   bool m_has_mouse_mappings{ };
@@ -111,6 +114,7 @@ private:
 
   // the input which might still match a no-might-match mapping
   KeySequence m_history;
+  const size_t m_history_press_limit;
   HistoryTimingState m_history_timing_state;
 
   struct OutputOnRelease {
@@ -143,4 +147,5 @@ private:
   KeySequence m_output_buffer;
   bool m_temporary_reapplied{ };
   std::vector<Key> m_any_key_matches;
+  std::vector<KeyIteratorPair> m_history_presses;
 };

@@ -1171,8 +1171,44 @@ TEST_CASE("No might match A B A", "[Server]") {
   CHECK(state.apply_input("-A") == "-A");
   CHECK(state.apply_input("+B") == "+B");
   CHECK(state.apply_input("-B") == "-B");
-  CHECK(state.apply_input("+A") == "+A"); // <- unexpected
+  CHECK(state.apply_input("+A") == "+C");
+  CHECK(state.apply_input("-A") == "-C");
+  CHECK(state.apply_input("+D") == "+D");
+  CHECK(state.apply_input("-D") == "-D");
+  REQUIRE(state.stage_is_clear());
+
+  CHECK(state.apply_input("+ShiftLeft") == "+ShiftLeft");
+  for (auto i = 0; i < 2; ++i) {
+    CHECK(state.apply_input("+A") == "+A");
+    CHECK(state.apply_input("-A") == "-A");
+    CHECK(state.apply_input("+B") == "+B");
+    CHECK(state.apply_input("-B") == "-B");
+    CHECK(state.apply_input("+A") == "+C");
+    CHECK(state.apply_input("-A") == "-C");
+  }
+  CHECK(state.apply_input("-ShiftLeft") == "-ShiftLeft");
+  CHECK(state.apply_input("+D") == "+D");
+  CHECK(state.apply_input("-D") == "-D");
+  REQUIRE(state.stage_is_clear());
+}
+
+//--------------------------------------------------------------------
+
+TEST_CASE("No might match repeated key in string (#406)", "[Server]") {
+  auto state = create_state(R"(
+    ? "abcab" >> X
+  )");
+
+  CHECK(state.apply_input("+A") == "+A");
   CHECK(state.apply_input("-A") == "-A");
+  CHECK(state.apply_input("+B") == "+B");
+  CHECK(state.apply_input("-B") == "-B");
+  CHECK(state.apply_input("+C") == "+C");
+  CHECK(state.apply_input("-C") == "-C");
+  CHECK(state.apply_input("+A") == "+A");
+  CHECK(state.apply_input("-A") == "-A");
+  CHECK(state.apply_input("+B") == "+X");
+  CHECK(state.apply_input("-B") == "-X");
   CHECK(state.apply_input("+D") == "+D");
   CHECK(state.apply_input("-D") == "-D");
   REQUIRE(state.stage_is_clear());

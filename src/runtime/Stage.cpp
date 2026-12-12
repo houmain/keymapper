@@ -108,6 +108,21 @@ namespace {
     return false;
   }
 
+  size_t get_history_press_limit(const std::vector<Stage::Context>& contexts) {
+    auto limit = size_t{ 1 };
+    for (const auto& context : contexts)
+      for (const auto& input : context.inputs)
+        if (is_no_might_match_mapping(input.input)) {
+          const auto press_count = std::count_if(
+            begin(input.input), end(input.input),
+            [](const KeyEvent& event) {
+              return event.state == KeyState::Down;
+            });
+          limit = std::max(limit, static_cast<size_t>(press_count));
+        }
+    return limit;
+  }
+
   const KeyEvent* find_last_down_event(ConstKeySequenceRange sequence) {
     auto last = std::add_pointer_t<const KeyEvent>{ };
     for (const auto& event : sequence)
@@ -152,7 +167,8 @@ Stage::Stage(std::vector<Context> contexts)
   : m_contexts(sort_command_outputs(std::move(contexts))),
     m_has_mouse_mappings(::has_mouse_mappings(m_contexts)),
     m_has_device_filter(::has_device_filter(m_contexts)),
-    m_has_no_might_match_mapping(::has_no_might_match_mapping(m_contexts)) {
+    m_has_no_might_match_mapping(::has_no_might_match_mapping(m_contexts)),
+    m_history_press_limit(::get_history_press_limit(m_contexts)) {
 }
 
 bool Stage::is_clear() const {
@@ -700,7 +716,7 @@ void Stage::apply_input(const KeyEvent event, int device_index) {
 
   m_temporary_reapplied = false;
 
-  clean_up_history();
+  discard_unmatchable_history_prefix();
 }
 
 bool Stage::continue_output_on_release(const KeyEvent& event, int context_index) {
@@ -980,29 +996,61 @@ void Stage::set_history_timing(std::chrono::milliseconds timeout) {
   m_history_timing_state = timeout;
 }
 
-void Stage::remove_history_events(Key key) {
-  for (;;) {
-    const auto it = find_key(m_history, key);
-    if (it == m_history.end())
-      break;
+void Stage::erase_from_history(KeySequence::iterator it) {
+  assert(it != m_history.end());
+  const auto next = m_history.erase(it);
 
-    // erase with preceding timing event
-    if (it != m_history.begin() &&
-        std::prev(it)->state == KeyState::HistoryTiming) {
-      m_history.erase(std::prev(it), std::next(it));
+  // keep the elapsed time between the surrounding retained events
+  if (next != m_history.begin() && next != m_history.end() &&
+      std::prev(next)->state == KeyState::HistoryTiming &&
+      next->state == KeyState::HistoryTiming) {
+    std::prev(next)->value = sum_timeouts(
+      std::prev(next)->value, next->value);
+    m_history.erase(next);
+  }
+}
+
+void Stage::trim_history_to_press_limit() {
+  for (;;) {
+    m_history_presses.clear();
+    for (auto down = m_history.begin(); down != m_history.end(); ++down) {
+      if (down->state != KeyState::Down)
+        continue;
+
+      auto up = m_history.end();
+      for (auto it = std::next(down); it != m_history.end(); ++it)
+        if (it->key == down->key) {
+          if (it->state == KeyState::Up)
+            up = it;
+          break;
+        }
+      m_history_presses.emplace_back(down, up);
     }
-    else {
-      m_history.erase(it);
-    }
+
+    if (m_history_presses.size() <= m_history_press_limit)
+      return;
+
+    // keep the latest presses which can fill the longest no-might-match expression
+    const auto press_count = m_history_presses.size() - m_history_press_limit;
+    const auto removable = std::find_if(
+      m_history_presses.begin(), m_history_presses.begin() + press_count,
+      [&](const auto& press) { return press.second != m_history.end(); });
+    if (removable == m_history_presses.begin() + press_count)
+      return;
+
+    const auto [down, up] = *removable;
+    erase_from_history(up);
+    erase_from_history(down);
   }
 }
 
 void Stage::add_history_event(const KeyEvent& event) {
-  // keep each key only once in history
-  // except on end to allow ? A A B, and prevent match on key repeat
-  if (event.state == KeyState::Down)
-    if (!m_history.empty() && m_history.back().key != event.key)
-      remove_history_events(event.key);
+  // key repeats are not new logical presses
+  if (event.state == KeyState::Down) {
+    const auto previous = rfind_key(m_history, event.key);
+    if (previous != m_history.end() && previous->state == KeyState::Down)
+      return;
+  }
 
   // automatically insert the time elapsed between events
   const auto timeout_event = update_history_timing();
@@ -1014,6 +1062,7 @@ void Stage::add_history_event(const KeyEvent& event) {
   }
 
   m_history.push_back(event);
+  trim_history_to_press_limit();
 }
 
 KeyEvent Stage::update_history_timing() {
@@ -1030,7 +1079,7 @@ KeyEvent Stage::update_history_timing() {
   return make_history_timeout_event(time_elapsed);
 }
 
-void Stage::clean_up_history() {
+void Stage::discard_unmatchable_history_prefix() {
   // remove all events from beginning of history which
   // prevent all no-might-match mappings from matching
   auto input_timeout_event = KeyEvent{ };
@@ -1039,21 +1088,22 @@ void Stage::clean_up_history() {
     const auto event = m_history.front();
 
     if (event.state == KeyState::HistoryTiming) {
-      m_history.erase(m_history.begin());
+      erase_from_history(m_history.begin());
       continue;
     }
 
     // Ups of common modifiers are removed when everything before was removed
     if (event.state == KeyState::Up) {
       assert(is_common_modifier(event.key));
-      m_history.erase(m_history.begin());
+      erase_from_history(m_history.begin());
       continue;
     }
     assert(event.state == KeyState::Down);
 
     // do not remove Down without Up
     const auto up_event = KeyEvent{ event.key, KeyState::Up, event.value };
-    if (!contains(m_history, up_event))
+    const auto up = std::find(m_history.begin(), m_history.end(), up_event);
+    if (up == m_history.end())
       return;
 
     for (auto context_index : m_active_contexts)
@@ -1066,10 +1116,9 @@ void Stage::clean_up_history() {
             return;
         }
 
-    m_history.erase(m_history.begin());
-
     // keep Up of common modifiers, immediately remove others
     if (!is_common_modifier(event.key))
-      m_history.erase(std::find(m_history.begin(), m_history.end(), up_event));
+      erase_from_history(up);
+    erase_from_history(m_history.begin());
   }
 }
